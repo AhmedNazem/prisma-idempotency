@@ -204,6 +204,26 @@ describe('idempotency middleware', () => {
     expect(counter.calls).toBe(1);
   });
 
+  it('retries writes the database rolled back because of a deadlock (P2034)', async () => {
+    const { app, delegate, counter } = build();
+    const failOnce = <A, R>(write: (args: A) => Promise<R>) => {
+      let failed = false;
+      return async (args: A): Promise<R> => {
+        if (failed) return write(args);
+        failed = true;
+        throw Object.assign(new Error('deadlock'), { code: 'P2034' });
+      };
+    };
+    delegate.create = failOnce(delegate.create.bind(delegate));
+    delegate.updateMany = failOnce(delegate.updateMany.bind(delegate));
+    const first = await request(app).post('/payments').set('Idempotency-Key', 'k-8').send({ amount: 1 });
+    expect(first.status).toBe(201);
+    await new Promise((r) => setTimeout(r, 200));
+    const retry = await request(app).post('/payments').set('Idempotency-Key', 'k-8').send({ amount: 1 });
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(counter.calls).toBe(1);
+  });
+
   it('forwards unexpected database errors to Express error handling', async () => {
     const delegate = new FakeDelegate();
     delegate.create = async () => {
