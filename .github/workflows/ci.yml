@@ -19,3 +19,41 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: sqlite
+            url: ''
+          - db: postgresql
+            url: postgresql://postgres:test@127.0.0.1:5432/idem
+          - db: mysql
+            url: mysql://root:test@127.0.0.1:3306/idem
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: idem
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: idem
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -ptest" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run test:integration
+        env:
+          DB: ${{ matrix.db }}
+          DATABASE_URL: ${{ matrix.url }}

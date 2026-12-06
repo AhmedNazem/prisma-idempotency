@@ -47,6 +47,8 @@ Run `prisma migrate dev` as usual.
 
 **MySQL:** Prisma maps `String` to `VARCHAR(191)` there, which is too short for most response bodies. If a body does not fit, it cannot be saved and retries get `409` until the lease expires. Use `responseBody String? @db.LongText` and `key String @id @db.VarChar(512)`.
 
+MySQL also compares strings case-insensitively by default. If two scopes or keys differ only by case, the second one gets `422` until the first record expires; it never receives the other's response. To treat them as different, give the `key` column a binary collation such as `utf8mb4_bin` in your migration.
+
 ## 2. Use the middleware
 
 ```ts
@@ -128,18 +130,21 @@ Keep the `status: 'completed'` filter. An expired `processing` row means the out
 
 - Responses are captured through `res.send()` / `res.json()`. Streaming responses, `res.sendFile()`, `res.redirect()` and binary bodies are not replayable; keep those routes off this middleware.
 - Bodies are stored as text (UTF-8).
-- If the client disconnects before the handler finishes, the claim stays in `processing` until the lease expires (the handler may still be running; this is deliberate).
+- If the client disconnects, the key stays locked while the handler runs. The response is saved when the handler ends it, and retries get it. If the handler never ends the response, or the server crashes, the key stays locked until the lease expires.
 - Fingerprinting covers method, full URL and JSON body, not other headers.
 
 ## Development
 
 ```bash
 npm install
-npm test      # runs against an in-memory Prisma delegate fake
+npm test      # fast tests with an in-memory fake
 npm run build
+npm run test:integration   # real SQLite database
 ```
 
-Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Ideas on the roadmap: a Prisma-backed integration test matrix (PostgreSQL/MySQL/SQLite), a Fastify adapter, and an optional cleanup helper.
+To run the integration tests on PostgreSQL or MySQL, set `DB=postgresql` or `DB=mysql`, and point `DATABASE_URL` at an **empty throwaway database**. CI runs all three.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Ideas on the roadmap: a Fastify adapter, and an optional cleanup helper.
 
 ## License
 
