@@ -23,6 +23,9 @@ export class FakeDelegate implements IdempotencyDelegate {
     return Object.entries(where).every(([field, expected]) => {
       const actual = (row as unknown as Record<string, unknown>)[field];
       if (expected instanceof Date) return actual instanceof Date && actual.getTime() === expected.getTime();
+      if (expected && typeof expected === 'object' && 'lt' in expected) {
+        return (actual as Date).getTime() < ((expected as { lt: Date }).lt).getTime();
+      }
       if (expected && typeof expected === 'object' && 'lte' in expected) {
         return (actual as Date).getTime() <= ((expected as { lte: Date }).lte as Date).getTime();
       }

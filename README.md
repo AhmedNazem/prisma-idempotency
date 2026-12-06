@@ -117,9 +117,9 @@ The middleware cannot cancel business logic that outlives its request. A short l
 Expired rows are replaced lazily when their key is reused. To reclaim space, run a periodic job:
 
 ```ts
-await prisma.idempotencyKey.deleteMany({
-  where: { status: 'completed', expiresAt: { lt: new Date() } },
-});
+import { cleanupExpired } from 'prisma-idempotency';
+
+const deletedCount = await cleanupExpired(prisma.idempotencyKey);
 ```
 
 Keep the `status: 'completed'` filter. An expired `processing` row means the outcome of that request is unknown; deleting it lets a retry run the handler again. Reconcile those rows first.
@@ -139,7 +139,7 @@ npm test      # runs against an in-memory Prisma delegate fake
 npm run build
 ```
 
-Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Ideas on the roadmap: a Prisma-backed integration test matrix (PostgreSQL/MySQL/SQLite), a Fastify adapter, and an optional cleanup helper.
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Ideas on the roadmap: a Prisma-backed integration test matrix (PostgreSQL/MySQL/SQLite) and a Fastify adapter.
 
 ## License
 
